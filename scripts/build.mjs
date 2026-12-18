@@ -8,6 +8,7 @@ import { baremuxPath } from "@mercuryworkshop/bare-mux/node";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { normalizeBase, rewriteForBase } from "./base-path.mjs";
+import { buildLocal } from "./build-local.mjs";
 
 // Which Scramjet to build: 1 (Scramjet 1.1 + BareMux, production) or 2
 // (Scramjet 2 alpha, the beta Worker; see wrangler.beta.jsonc).
@@ -72,6 +73,12 @@ if (engine === 1) {
   if (!index.includes(V1_SCRIPTS)) throw new Error("public/index.html's Scramjet script tags changed; update scripts/build.mjs.");
   await writeFile(new URL("index.html", out), index.replace(V1_SCRIPTS, V2_SCRIPTS));
 }
+
+// The local engine for the downloaded Saints Service file (local/, see
+// scripts/build-local.mjs): one script at local/saints-local.js. Nothing on
+// the site loads it; the Saints Worker reads it to build the download.
+const local = await buildLocal(out);
+console.log("Local engine: local/saints-local.js (" + (local.bytes / 1048576).toFixed(1) + " MB)");
 
 // Record which commit this build came from, so the page can show what is live.
 // Cloudflare Workers Builds sets WORKERS_CI_COMMIT_SHA and WORKERS_CI_BRANCH.

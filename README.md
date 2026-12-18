@@ -144,6 +144,15 @@ Every push to `main` then deploys both Workers. To move production to Scramjet 2
 
 To test another site, add it to `site-check/sites.json`: `name`, `url`, `expect` (text that only shows when the real page loaded, or `""`), and `"media": true` for pages whose video should start.
 
+## Local engine (the downloaded Saints Service file)
+
+The Saints Service file that work-service's Worker downloads is opened from disk (`file://`), where browsers won't register a service worker, so Scramjet can't run there. `local/` is the engine its Proxy tab uses instead; it runs entirely on the computer that opened the file.
+
+- `local/engine.js` fetches each page with libcurl.js (bundled, TLS done in WebAssembly) straight through the Wisp server (`wispUrl` in `public/config.js`; the file's Proxy tab can change it), rewrites it (scripts and stylesheets inlined, CSP and `<base>` removed, `location` reads and writes in scripts sent to the engine) and shows it in a sandboxed `srcdoc` frame. It keeps its own cookie jar, per-site storage and history, and blocks `blocked.js` sites.
+- `local/frame.js` runs first in every page and sends its fetch, XHR, WebSocket, links, forms, images, cookies and storage back to the engine.
+- `pnpm build` writes `dist/local/saints-local.js` (`scripts/build-local.mjs`: blocked.js, youtube.js, the engine, the frame script and libcurl.js in one file, about 2 MB). work-service's `build:proxy` copies it to `proxy-dist/px/local/`, and the Worker puts it in the downloaded file.
+- Without a service worker, server-rendered sites work; heavy apps (YouTube's own site, Spotify, Discord, Google sign-in) mostly don't. YouTube goes through Invidious. Imports inside module scripts, web workers and service workers aren't proxied.
+
 ## Games (`saints://games`)
 
 The **Games** button on `saints://home` (or typing `saints://games`) opens the games library. A game plays in the page area under the toolbar, at `saints://games/<slug>`, like a site in a tab: Back returns to the library, Reload restarts the game, Home goes to `saints://home`. The three online games (LittleBigSnake, Paper.io at paperio.site, ZombsRoyale.io) open their real site through the proxy instead.
